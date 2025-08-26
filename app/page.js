@@ -27,6 +27,7 @@ import HistoryMobile from "./components/HistoryMobile";
 import Composer from "./components/Composer";
 import DesktopPreviewPane from "./components/DesktopPreviewPane";
 import MobilePreviewOverlay from "./components/MobilePreviewOverlay";
+import Modal from "./components/Modal";
 
 export default function Home() {
   const [prompt, setPrompt] = useState(
@@ -41,6 +42,15 @@ export default function Home() {
   const [docTitle, setDocTitle] = useState("Document");
   const [previewLoading, setPreviewLoading] = useState(false);
   const [paneClosed, setPaneClosed] = useState(false);
+
+  // modal state
+  const [modal, setModal] = useState({
+    open: false,
+    title: "",
+    message: "",
+    primaryAction: null,
+    secondaryAction: null
+  });
 
   // responsive flags
   const [isMdUp, setIsMdUp] = useState(false);
@@ -165,13 +175,6 @@ export default function Home() {
 
           lastDeltaAtRef.current = Date.now();
           setStalled(false);
-
-          // cap visible pages
-          // if (pageBreaksRef.current >= targetPagesRef.current - 1) {
-          //   try {
-          //     socketRef.current?.close(4001, "target-pages-reached");
-          //   } catch {}
-          // }
         } else if (msg.type === "page") {
           const val = Math.min(Number(msg.value || 0), Math.max(1, targetPagesRef.current));
           if (val > 0) {
@@ -207,11 +210,11 @@ export default function Home() {
             setPreviewLoading(false);
             if (derivedName) setDocTitle(derivedName);
             if (!isMdUp) {
-             setMobilePreviewOpen(true);
-           } else {
-             // auto-open history rail on desktop
-             setLeftOpen(true);
-           }
+              setMobilePreviewOpen(true);
+            } else {
+              // auto-open history rail on desktop
+              setLeftOpen(true);
+            }
           }
         } else if (msg.type === "presigned") {
           setHistory((h) => {
@@ -247,7 +250,12 @@ export default function Home() {
         } else if (msg.type === "error") {
           setStatus("error");
           setStalled(false);
-          alert(msg.message || "Generation failed");
+          // REPLACED alert(...) -> modal
+          setModal({
+            open: true,
+            title: "Generation failed",
+            message: msg.message || "Something went wrong while generating the document."
+          });
           setPreviewLoading(false);
         }
       },
@@ -445,8 +453,7 @@ export default function Home() {
     const total = Math.max(1, pageHtmls.length);
     if (currentPage > total) setCurrentPage(total);
     if (isStreaming && total > 0) setCurrentPage(total);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageHtmls.length, isStreaming]);
+  }, [pageHtmls.length, isStreaming]); // eslint-disable-line
 
   const visibleHtml =
     pageHtmls.length > 0 ? pageHtmls[Math.min(currentPage - 1, pageHtmls.length - 1)] : "";
@@ -578,6 +585,16 @@ export default function Home() {
         downloadUrl={downloadUrl}
         exportWord={exportWord}
         pages={pages}
+      />
+
+      {/* Global Modal */}
+      <Modal
+        open={modal.open}
+        title={modal.title}
+        message={modal.message}
+        primaryAction={modal.primaryAction}
+        secondaryAction={modal.secondaryAction}
+        onClose={() => setModal((m) => ({ ...m, open: false }))}
       />
     </div>
   );
